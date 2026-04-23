@@ -12,7 +12,7 @@ venv/
 .pytest_cache/
 
 # Allure
-allure_results/
+allure-results/
 
 # IDE
 .vscode/

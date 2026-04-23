@@ -1,22 +1,30 @@
 import allure
 from api.body_response import *
 from conftest import *
+from helpers import *
 
 
 class TestCreatingAUser:
 
     @allure.title("Успешное создание уникального пользователя")
-    def test_create_unique_user_success(self, new_user):
-        create_response, email, password, name, access_token = new_user
+    def test_create_unique_user_success(self):
+        payload = generate_payload_email_password_name()
+        response = requests.post(REGISTER_USER, json=payload)
 
-        response_body = create_response.json()
+        response_body = response.json()
 
-        assert create_response.status_code == user_creation_success_code
+        assert response.status_code == user_creation_success_code
         assert response_body["success"] is True
-        assert response_body["user"]["email"] == email
-        assert response_body["user"]["name"] == name
+        assert response_body["user"]["email"] == payload["email"]
+        assert response_body["user"]["name"] == payload["name"]
         assert "accessToken" in response_body
         assert "refreshToken" in response_body
+
+        access_token = response_body.get("accessToken")
+
+        if access_token:
+            headers = {"Authorization": access_token}
+            requests.delete(DELETE_USER, headers=headers)
 
 
     @allure.title("Нельзя создать двух одинаковых пользователей")
@@ -30,25 +38,16 @@ class TestCreatingAUser:
         assert duplicate_response.json() == registered_user_creation_response_body
 
 
-    @allure.title("Нельзя создать пользователя без емейла")
-    def test_create_without_a_email(self):
-        response = (registering_a_new_user_without_a_email())
+    @pytest.mark.parametrize(
+        "missing_field",
+        ["email", "password", "name"],
+        ids=["without_email", "without_password", "without_name"]
+    )
+    def test_create_user_without_required_field(self, missing_field):
+        payload = generate_payload_email_password_name()
+        payload.pop(missing_field)
 
-        assert response.status_code == user_creation_code_without_a_required_field
-        assert response.json() == user_creation_response_body_without_required_field
-
-
-    @allure.title("Нельзя создать пользователя без пароля")
-    def test_create_without_a_password(self):
-        response = (registering_a_new_user_without_a_password())
-
-        assert response.status_code == user_creation_code_without_a_required_field
-        assert response.json() == user_creation_response_body_without_required_field
-
-
-    @allure.title("Нельзя создать пользователя без имени")
-    def test_create_without_a_name(self):
-        response = (registering_a_new_user_without_a_name())
+        response = requests.post(REGISTER_USER, json=payload)
 
         assert response.status_code == user_creation_code_without_a_required_field
         assert response.json() == user_creation_response_body_without_required_field
